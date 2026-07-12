@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron/qa-broadcast",
-      "schedule": "0 */12 * * *"
+      "schedule": "0 4 * * *"
     }
   ]
 }
