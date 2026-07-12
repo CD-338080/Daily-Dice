@@ -1,6 +1,8 @@
+import { Prisma } from '@prisma/client';
 import prisma from '@/utils/prisma';
 
 type RawDoc = Record<string, unknown> & { _id?: { $oid?: string } | string };
+type JsonMap = Record<string, Prisma.InputJsonValue>;
 
 function normalizeId(id: unknown): string {
   if (!id) return '';
@@ -11,17 +13,25 @@ function normalizeId(id: unknown): string {
   return String(id);
 }
 
+function toJsonMap(value: Record<string, unknown>): JsonMap {
+  return value as JsonMap;
+}
+
 export async function rawFindMany(
   collection: string,
   filter: Record<string, unknown> = {},
   options: { sort?: Record<string, 1 | -1>; limit?: number } = {}
 ): Promise<RawDoc[]> {
-  const result = (await prisma.$runCommandRaw({
+  const command: Prisma.InputJsonObject = {
     find: collection,
-    filter,
-    ...(options.sort ? { sort: options.sort } : {}),
-    ...(options.limit ? { limit: options.limit } : {}),
-  })) as { cursor?: { firstBatch?: RawDoc[] } };
+    filter: toJsonMap(filter),
+    ...(options.sort ? { sort: toJsonMap(options.sort) } : {}),
+    ...(options.limit != null ? { limit: options.limit } : {}),
+  };
+
+  const result = (await prisma.$runCommandRaw(command)) as {
+    cursor?: { firstBatch?: RawDoc[] };
+  };
 
   return (result.cursor?.firstBatch ?? []).map((doc) => ({
     ...doc,
@@ -42,15 +52,17 @@ export async function rawUpsert(
   filter: Record<string, unknown>,
   set: Record<string, unknown>
 ): Promise<void> {
-  await prisma.$runCommandRaw({
+  const command: Prisma.InputJsonObject = {
     update: collection,
     updates: [
       {
-        q: filter,
-        u: { $set: set },
+        q: toJsonMap(filter),
+        u: { $set: toJsonMap(set) },
         upsert: true,
         multi: false,
       },
     ],
-  });
+  };
+
+  await prisma.$runCommandRaw(command);
 }
