@@ -539,7 +539,7 @@ export default function Airdrop({ setCurrentView }: AirdropProps = {}) {
               ) : appUsers.length === 0 ? (
                 <p className="text-slate-500 text-xs text-center py-4 font-medium">No users yet</p>
               ) : (
-                <ul className="space-y-1.5 max-h-80 overflow-y-auto no-scrollbar">
+                <ul className="space-y-1.5 max-h-[28rem] overflow-y-auto no-scrollbar">
                   {appUsers.map((u) => {
                     const isCurrentUser =
                       !!currentTelegramId && u.telegramId === currentTelegramId;
@@ -588,9 +588,11 @@ export default function Airdrop({ setCurrentView }: AirdropProps = {}) {
                   })}
                 </ul>
               )}
-              {!isLoadingUsers && totalUsers > appUsers.length && (
+              {!isLoadingUsers && appUsers.length > 0 && (
                 <p className="text-[10px] text-slate-600 text-center mt-2 font-medium">
-                  Showing top {appUsers.length} of {formatNumber(totalUsers)}
+                  {totalUsers > appUsers.length
+                    ? `Showing ${appUsers.length} of ${formatNumber(totalUsers)}`
+                    : `${formatNumber(appUsers.length)} players ranked`}
                 </p>
               )}
             </div>

@@ -3,15 +3,12 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/utils/prisma';
 
-const LEADERBOARD_LIMIT = 50;
-
 export async function GET() {
   try {
-    const [total, topUsers] = await Promise.all([
+    const [total, allUsers] = await Promise.all([
       prisma.user.count(),
       prisma.user.findMany({
         orderBy: { pointsBalance: 'desc' },
-        take: LEADERBOARD_LIMIT,
         select: {
           id: true,
           name: true,
@@ -23,21 +20,25 @@ export async function GET() {
       }),
     ]);
 
-    const users = topUsers.map((user, index) => ({
-      id: user.id,
-      rank: index + 1,
-      name: user.name?.trim() || `Player ${user.telegramId.slice(-4)}`,
-      telegramId: user.telegramId,
-      isPremium: user.isPremium,
-      points: Math.floor(user.points),
-      pointsBalance: Math.floor(user.pointsBalance),
-    }));
+    const users = allUsers.map((user, index) => {
+      const telegramId = user.telegramId || '';
+      const fallbackId = telegramId.length >= 4 ? telegramId.slice(-4) : telegramId || String(index + 1);
+      return {
+        id: user.id,
+        rank: index + 1,
+        name: user.name?.trim() || `Player ${fallbackId}`,
+        telegramId: telegramId || null,
+        isPremium: user.isPremium,
+        points: Math.floor(user.points),
+        pointsBalance: Math.floor(user.pointsBalance),
+      };
+    });
 
     return NextResponse.json(
       { total, users },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30',
         },
       }
     );
