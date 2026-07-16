@@ -23,6 +23,44 @@ import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 100; // milliseconds
 
+async function notifyReferrerNewInvite(params: {
+  referrerTelegramId: string;
+  friendName: string;
+  bonusUsdt: number;
+}) {
+  const botToken = process.env.BOT_TOKEN;
+  if (!botToken) {
+    console.error('BOT_TOKEN not configured — skip referral notify');
+    return;
+  }
+
+  const friend = params.friendName?.trim() || 'A friend';
+  const text =
+    `🎉 New referral!\n\n` +
+    `${friend} just joined SuperDice with your invite.\n\n` +
+    `You earned +${params.bonusUsdt} USDT!\n\n` +
+    `Keep inviting friends and stacking USDT TRC-20.`;
+
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: params.referrerTelegramId,
+        text,
+        disable_web_page_preview: true,
+      }),
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      console.error('Referral notify failed:', err);
+    }
+  } catch (error) {
+    console.error('Referral notify error:', error);
+  }
+}
+
 export async function POST(req: Request) {
   console.log("SERVER USER CALL!!!");
 
@@ -55,6 +93,12 @@ export async function POST(req: Request) {
   }
 
   try {
+    let referralNotify: {
+      referrerTelegramId: string;
+      friendName: string;
+      bonusUsdt: number;
+    } | null = null;
+
     const dbUserUpdated = await prisma.$transaction(async (prisma) => {
       let dbUser = await prisma.user.findUnique({
         where: { telegramId },
@@ -205,11 +249,21 @@ export async function POST(req: Request) {
               referrals: { connect: { id: dbUser.id } },
             },
           });
+
+          referralNotify = {
+            referrerTelegramId: referredByUser.telegramId,
+            friendName: telegramUser?.first_name || dbUser.name || 'A friend',
+            bonusUsdt: REFERRAL_BONUS_BASE,
+          };
         }
       }
 
       return dbUser;
     });
+
+    if (referralNotify) {
+      void notifyReferrerNewInvite(referralNotify);
+    }
 
     return NextResponse.json(dbUserUpdated);
   } catch (error) {

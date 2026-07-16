@@ -286,15 +286,21 @@ export default function Airdrop({ setCurrentView }: AirdropProps = {}) {
         setIsLoadingUsers(true);
       }
       const url =
-        typeof window !== 'undefined' ? `${window.location.origin}/api/users` : '/api/users';
-      const res = await fetch(url, { cache: 'no-store' });
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/api/users?t=${Date.now()}`
+          : `/api/users?t=${Date.now()}`;
+      const res = await fetch(url, {
+        cache: 'no-store',
+        headers: { Pragma: 'no-cache', 'Cache-Control': 'no-cache' },
+      });
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.error || `HTTP ${res.status}`);
       }
       const data = await res.json();
-      setTotalUsers(data.total ?? 0);
-      setAppUsers(data.users ?? []);
+      const list = Array.isArray(data.users) ? data.users : [];
+      setTotalUsers(typeof data.total === 'number' ? data.total : list.length);
+      setAppUsers(list);
       hasLoadedUsersRef.current = true;
     } catch (e) {
       console.error('Error fetching users:', e);
@@ -544,6 +550,10 @@ export default function Airdrop({ setCurrentView }: AirdropProps = {}) {
                     const isCurrentUser =
                       !!currentTelegramId && u.telegramId === currentTelegramId;
                     const isTop3 = u.rank <= 3;
+                    // Current player: prefer live in-app balance so it matches Game/Withdraw
+                    const displayBalance = isCurrentUser
+                      ? pointsBalance
+                      : Number(u.pointsBalance) || 0;
                     return (
                       <li
                         key={u.id}
@@ -580,8 +590,11 @@ export default function Airdrop({ setCurrentView }: AirdropProps = {}) {
                             )}
                           </div>
                         </div>
-                        <span className="text-[#5eead4] font-black tabular-nums shrink-0 text-sm">
-                          {formatNumber(Math.floor(u.pointsBalance))}
+                        <span
+                          className="text-[#5eead4] font-black tabular-nums shrink-0 text-sm"
+                          title={`${displayBalance} USDT`}
+                        >
+                          {Math.floor(displayBalance).toLocaleString('en-US')}
                         </span>
                       </li>
                     );
@@ -591,8 +604,8 @@ export default function Airdrop({ setCurrentView }: AirdropProps = {}) {
               {!isLoadingUsers && appUsers.length > 0 && (
                 <p className="text-[10px] text-slate-600 text-center mt-2 font-medium">
                   {totalUsers > appUsers.length
-                    ? `Showing ${appUsers.length} of ${formatNumber(totalUsers)}`
-                    : `${formatNumber(appUsers.length)} players ranked`}
+                    ? `Showing ${appUsers.length} of ${totalUsers.toLocaleString('en-US')}`
+                    : `${appUsers.length.toLocaleString('en-US')} players · live balances`}
                 </p>
               )}
             </div>

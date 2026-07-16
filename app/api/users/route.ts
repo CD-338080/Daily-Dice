@@ -3,12 +3,15 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/utils/prisma';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const [total, allUsers] = await Promise.all([
       prisma.user.count(),
       prisma.user.findMany({
-        orderBy: { pointsBalance: 'desc' },
+        orderBy: [{ pointsBalance: 'desc' }, { points: 'desc' }],
         select: {
           id: true,
           name: true,
@@ -22,23 +25,34 @@ export async function GET() {
 
     const users = allUsers.map((user, index) => {
       const telegramId = user.telegramId || '';
-      const fallbackId = telegramId.length >= 4 ? telegramId.slice(-4) : telegramId || String(index + 1);
+      const fallbackId =
+        telegramId.length >= 4 ? telegramId.slice(-4) : telegramId || String(index + 1);
+
+      // Keep real spendable balance (no aggressive rounding that hides value)
+      const balance = Number(user.pointsBalance) || 0;
+      const lifetime = Number(user.points) || 0;
+
       return {
         id: user.id,
         rank: index + 1,
         name: user.name?.trim() || `Player ${fallbackId}`,
         telegramId: telegramId || null,
-        isPremium: user.isPremium,
-        points: Math.floor(user.points),
-        pointsBalance: Math.floor(user.pointsBalance),
+        isPremium: !!user.isPremium,
+        points: lifetime,
+        pointsBalance: balance,
       };
     });
 
     return NextResponse.json(
-      { total, users },
+      {
+        total,
+        users,
+        count: users.length,
+      },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30',
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          Pragma: 'no-cache',
         },
       }
     );

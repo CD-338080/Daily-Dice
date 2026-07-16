@@ -26,7 +26,6 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
   const [withdrawStep, setWithdrawStep] = useState(0);
   const [userWalletAddress, setUserWalletAddress] = useState('');
   const [withdrawAmount, setWithdrawAmount] = useState(balance.toString());
-  const [depositAmount, setDepositAmount] = useState('');
   const [feeType, setFeeType] = useState('pyusd');
 
   const payoutDay = new Date().toISOString().split('T')[0];
@@ -44,8 +43,7 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
 
   const minFee = feeType === 'pyusd' ? MIN_DEPOSIT_USDT : MIN_DEPOSIT_TRX;
   const feeLabel = feeType === 'pyusd' ? 'USDT' : 'TRX';
-  const canConfirmPay =
-    !!depositAmount && Number(depositAmount) >= minFee && !isProcessing;
+  const canConfirmPay = !isProcessing;
 
   const fetchReferralData = useCallback(async () => {
     if (!userTelegramInitData) return;
@@ -275,18 +273,6 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
           >
             TRX
           </button>
-        </div>
-
-        <div className="wd-input mb-3">
-          <input
-            type="number"
-            className="flex-1 min-w-0 bg-transparent text-white outline-none font-bold placeholder:text-slate-600"
-            placeholder="Payment amount"
-            value={depositAmount}
-            onChange={(e) => setDepositAmount(e.target.value)}
-            min={minFee}
-          />
-          <span className="text-[#14b8a6] font-bold shrink-0">{feeLabel}</span>
         </div>
 
         <div className="flex justify-between text-sm mb-1">
