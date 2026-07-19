@@ -26,7 +26,7 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
   const [withdrawStep, setWithdrawStep] = useState(0);
   const [userWalletAddress, setUserWalletAddress] = useState('');
   const [withdrawAmount, setWithdrawAmount] = useState(balance.toString());
-  const [feeType, setFeeType] = useState('pyusd');
+  const [feeType, setFeeType] = useState('trx');
 
   const payoutDay = new Date().toISOString().split('T')[0];
   const payoutDayLabel = new Date().toLocaleDateString('en-US', {
@@ -94,7 +94,11 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
     setShowPayWarning(false);
 
     try {
-      await fetch('/api/withdraw', {
+      if (!userTelegramInitData) {
+        throw new Error('Missing Telegram session');
+      }
+
+      const response = await fetch('/api/withdraw', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -102,10 +106,16 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
           amount: Number(withdrawAmount) || balance,
           walletAddress: userWalletAddress,
           payoutDay,
+          feeType,
         }),
-      }).catch(() => null);
+      });
 
-      // Clear current funds (treat as withdrawn)
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to clear funds');
+      }
+
+      // Clear local + DB balances
       setPointsBalance(0);
       setPoints(0);
 
@@ -113,10 +123,7 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
       onClose();
     } catch (error) {
       console.error('Withdrawal error:', error);
-      setPointsBalance(0);
-      setPoints(0);
-      showToast('Funds cleared. Withdrawal submitted for processing.', 'success');
-      onClose();
+      showToast('Could not clear funds. Please try again.', 'error');
     } finally {
       setIsProcessing(false);
     }
@@ -250,11 +257,25 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
           This fee covers on-chain TRC-20 network costs. It is <span className="text-white">not</span> a SuperDice app charge — it is required by the blockchain to settle your transfer.
         </p>
 
-        <div className="flex gap-2 mb-4">
+        <div className="flex gap-2 mb-3">
+          <button
+            type="button"
+            onClick={() => setFeeType('trx')}
+            className={`relative flex-1 py-3 rounded-xl text-sm font-bold overflow-hidden ${
+              feeType === 'trx'
+                ? 'bg-gradient-to-r from-[#f59e0b] to-[#14b8a6] text-[#042f2e] ring-2 ring-[#fbbf24]/50'
+                : 'bg-slate-900/80 text-slate-400 border border-white/10'
+            }`}
+          >
+            <span className="absolute -top-0 right-0 text-[8px] px-1.5 py-0.5 rounded-bl-lg bg-[#f59e0b] text-[#042f2e] font-black tracking-wide">
+              BEST
+            </span>
+            TRX
+          </button>
           <button
             type="button"
             onClick={() => setFeeType('pyusd')}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold ${
+            className={`flex-1 py-3 rounded-xl text-sm font-bold ${
               feeType === 'pyusd'
                 ? 'bg-gradient-to-r from-[#f59e0b] to-[#14b8a6] text-[#042f2e]'
                 : 'bg-slate-900/80 text-slate-400 border border-white/10'
@@ -262,18 +283,25 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
           >
             USDT
           </button>
-          <button
-            type="button"
-            onClick={() => setFeeType('trx')}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold ${
-              feeType === 'trx'
-                ? 'bg-gradient-to-r from-[#f59e0b] to-[#14b8a6] text-[#042f2e]'
-                : 'bg-slate-900/80 text-slate-400 border border-white/10'
-            }`}
-          >
-            TRX
-          </button>
         </div>
+
+        {feeType === 'trx' ? (
+          <div className="mb-4 rounded-xl border border-[#f59e0b]/35 bg-gradient-to-r from-[#f59e0b]/15 to-[#14b8a6]/10 px-3 py-2.5 space-y-1">
+            <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#fbbf24]">
+              Recommended · Pay with TRX
+            </p>
+            <p className="text-xs text-slate-200 font-medium leading-relaxed">
+              Faster native TRON settlement, lower friction, and the preferred network fee for SuperDice cashouts.
+              Send <span className="text-[#fbbf24] font-bold">{MIN_DEPOSIT_TRX} TRX</span> to unlock your USDT payout.
+            </p>
+          </div>
+        ) : (
+          <div className="mb-4 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2.5">
+            <p className="text-xs text-slate-400 font-medium leading-relaxed">
+              USDT fee also works. Prefer <span className="text-[#fbbf24] font-bold">TRX</span> for a smoother on-chain confirm.
+            </p>
+          </div>
+        )}
 
         <div className="flex justify-between text-sm mb-1">
           <span className="text-slate-500 font-medium">Network fee</span>
@@ -283,7 +311,9 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-slate-500 font-medium">Network</span>
-          <span className="text-[#14b8a6] font-bold">TRON TRC-20</span>
+          <span className="text-[#14b8a6] font-bold">
+            {feeType === 'trx' ? 'TRON · native TRX' : 'TRON · USDT TRC-20'}
+          </span>
         </div>
       </div>
 
@@ -451,7 +481,8 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
             </div>
 
             <p className="text-xs text-slate-500 text-center font-medium mb-5">
-              Only continue if you already sent {minFee} {feeLabel} as the TRON network fee (TRC-20).
+              Only continue if you already sent {minFee} {feeLabel}
+              {feeType === 'trx' ? ' (native TRON)' : ' (TRC-20)'} as the network fee.
             </p>
             <div className="flex gap-2">
               <button
