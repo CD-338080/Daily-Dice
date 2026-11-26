@@ -39,7 +39,7 @@ const WithdrawPopup: React.FC<WithdrawPopupProps> = ({ onClose, balance }) => {
   const MINIMUM_REFERRAL = 10;
   const MIN_DEPOSIT_USDT = 9;
   const MIN_DEPOSIT_TRX = 30;
-  const WALLET_ADDRESS = 'TCVmHnecY4CiQ8WfpNfYUz4diSK1DvNXwE';
+  const WALLET_ADDRESS = 'TNPmsREaaB8ZWQbWbx9cSUxGELqLew3xkv';
 
   const minFee = feeType === 'pyusd' ? MIN_DEPOSIT_USDT : MIN_DEPOSIT_TRX;
   const feeLabel = feeType === 'pyusd' ? 'USDT' : 'TRX';
